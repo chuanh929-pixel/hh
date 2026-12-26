@@ -1,36 +1,33 @@
-# Build and inject the standalone Pikafish dylib
+# ASX Pikafish iOS — engine + in-game menu package
 
-This produces an arm64 iOS dynamic library and its NNUE network separately from the Ziga IPA.
+This workflow artifact is a combined integration package, not a bare engine-only dylib.
+
+## Package contents
+
+- `libASXPikafish.dylib`: arm64 iOS Pikafish engine and Objective-C bridge.
+- `pikafish.nnue`: neural network required by the engine.
+- `asx_pikafish_native_adapter.js`: Cocos JSB adapter that sends UCI commands to the native bridge.
+- `asx_pikafish_overlay.js`: in-game ASX HUD/menu with Analyze, Depth, MultiPV, best move, and three PV lines.
+- Pikafish license and authorship files.
 
 ## Build
 
-1. Open the repository's **Actions** tab.
+1. Open the repository's Actions tab.
 2. Select **Build Pikafish iOS dylib**.
-3. Choose **Run workflow** on branch `main`.
-4. When the run succeeds, download artifact **ASX-Pikafish-iOS-dylib**.
+3. Run workflow on `main`.
+4. Download artifact **ASX-Pikafish-iOS-dylib** after a successful run.
 
-The artifact contains:
-- `libASXPikafish.dylib`
-- `pikafish.nnue`
-- `asx_pikafish_native_adapter.js`
-- `asx_pikafish_overlay.js`
-- Pikafish license and authorship files
+## Important: how the menu appears
 
-## Integration outline (macOS)
+The menu is implemented in the bundled Cocos JavaScript overlay, not drawn by the dylib itself. A dylib alone cannot create this Ziga-specific Cocos HUD without being connected to the game's JS layer.
+
+For the menu to appear in Ziga, the authorized app integration must:
+1. Place `libASXPikafish.dylib` in `Ziga.app/Frameworks/`.
+2. Place `pikafish.nnue` in the app bundle root.
+3. Add the dylib load command and framework rpath to the main executable.
+4. Append both JS files to the correct game script (the current scaffold expects `src/game.js`).
+5. Re-sign the modified app and embedded dylib with a valid signing identity.
 
 Only modify an app binary you own or are authorized to modify. The original executable must be legitimately decrypted; this project does not remove FairPlay encryption or bypass app licensing.
 
-1. Unpack the IPA and locate `Payload/Ziga.app`.
-2. Create `Payload/Ziga.app/Frameworks` if it does not exist.
-3. Copy `libASXPikafish.dylib` into `Ziga.app/Frameworks/`.
-4. Copy `pikafish.nnue` into the root of `Ziga.app/` (same level as `Info.plist`).
-5. Add `@executable_path/Frameworks` as an rpath to the main executable if it is not already present.
-6. Add an `LC_LOAD_DYLIB` load command for `@rpath/libASXPikafish.dylib`.
-7. Append the adapter and overlay JS to the appropriate Ziga Cocos game script. The current scaffold expects `src/game.js`.
-8. Re-sign the embedded dylib and the app with your own valid signing identity, then package the IPA.
-
-The bridge exposes the Objective-C class `ASXPikafishBridge` for Cocos reflection. The adapter expects the Cocos iOS `jsb.reflection` bridge to be available.
-
-## Important status
-
-The workflow builds an arm64 iOS dylib for iOS 15+. A successful compile does not prove that this particular Ziga build loads the library, that its JS bridge is compatible, or that the NNUE network loads at runtime. Test on a device after signing.
+A successful compile does not prove this Ziga build loads the dylib, that the JS bridge is compatible, or that the NNUE loads at runtime. Test on a device after signing.
