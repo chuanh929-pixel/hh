@@ -1,0 +1,76 @@
+name: Build Ziga + Pikafish iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipa_url:
+        description: "Public Google Drive share URL for your Ziga IPA"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Check Apple toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Download supplied IPA
+        env:
+          IPA_URL: ${{ inputs.ipa_url }}
+        run: |
+          python3 -m pip install --user gdown
+          mkdir -p input
+          python3 -m gdown --fuzzy "$IPA_URL" -O input/Ziga.ipa
+          test -s input/Ziga.ipa
+          unzip -t input/Ziga.ipa
+
+      - name: Fetch upstream Pikafish
+        run: |
+          git clone --depth 1 https://github.com/official-pikafish/Pikafish.git upstream/Pikafish
+          test -f upstream/Pikafish/src/Makefile
+
+      - name: Build insert_dylib
+        run: |
+          git clone --depth 1 https://github.com/tyilo/insert_dylib.git tools/insert_dylib
+          xcodebuild -project tools/insert_dylib/insert_dylib.xcodeproj -scheme insert_dylib -configuration Release -derivedDataPath tools/insert_dylib/build
+          BIN="$PWD/tools/insert_dylib/build/Build/Products/Release/insert_dylib"
+          test -x "$BIN"
+          echo "INSERT_DYLIB=$BIN" >> "$GITHUB_ENV"
+
+      - name: Stage bridge sources
+        run: |
+          mkdir -p native js build
+          cp ASXPikafishBridge.mm native/ASXPikafishBridge.mm
+          cp asx_pikafish_native_adapter.js js/asx_pikafish_native_adapter.js
+          cp asx_pikafish_overlay.js js/asx_pikafish_overlay.js
+
+      - name: Build arm64 framework
+        run: |
+          bash build_ios_framework.sh "$PWD/upstream/Pikafish" "$PWD/build/PikafishBridge.framework"
+
+      - name: Patch IPA
+        run: |
+          python3 patch_ipa.py input/Ziga.ipa output/Ziga-Pikafish-unsigned.ipa \
+            --framework build/PikafishBridge.framework \
+            --insert-dylib "$INSERT_DYLIB" \
+            --adapter js/asx_pikafish_native_adapter.js \
+            --overlay js/asx_pikafish_overlay.js
+          unzip -t output/Ziga-Pikafish-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ziga-Pikafish-unsigned
+          path: output/Ziga-Pikafish-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
