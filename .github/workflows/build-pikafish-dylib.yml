@@ -1,0 +1,42 @@
+name: Build Pikafish iOS dylib
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-dylib:
+    # Intel hosted runner is used as an alternative to the previously queued macos-15 job.
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - name: Checkout ASX bridge
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Clone Pikafish
+        run: git clone --depth 1 https://github.com/official-pikafish/Pikafish.git Pikafish
+
+      - name: Build standalone iOS dylib
+        run: |
+          chmod +x ./build_ios_dylib.sh
+          ./build_ios_dylib.sh "$GITHUB_WORKSPACE/Pikafish" "$GITHUB_WORKSPACE/dist"
+
+      - name: Package runtime adapter
+        run: |
+          cp asx_pikafish_native_adapter.js dist/
+          cp asx_pikafish_overlay.js dist/
+
+      - name: Upload dylib package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASX-Pikafish-iOS-dylib
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
