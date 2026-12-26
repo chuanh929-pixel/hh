@@ -3,7 +3,7 @@ set -euo pipefail
 
 PIKA_SRC="${1:?usage: build_ios_framework.sh <Pikafish-source-dir> <output-framework-dir>}"
 FRAMEWORK="${2:?usage: build_ios_framework.sh <Pikafish-source-dir> <output-framework-dir>}"
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")" && pwd)"
 SRC="$PIKA_SRC/src"
 mkdir -p "$(dirname "$FRAMEWORK")"
 OUT="$(cd "$(dirname "$FRAMEWORK")" && pwd)/$(basename "$FRAMEWORK")"
