@@ -122,7 +122,7 @@ void engineMain() {
     std::lock_guard<std::mutex> lock(gLifecycleMutex);
     if (gStarted.load()) return YES;
     if (gEngineThread.joinable()) gEngineThread.join();
-    NSBundle* bundle = [NSBundle bundleForClass:self];
+    NSBundle* bundle = [NSBundle mainBundle];
     NSString* executable = bundle.executablePath;
     if (executable.length == 0) return NO;
     gEnginePath = executable.UTF8String ?: "";
@@ -147,7 +147,7 @@ void engineMain() {
 }
 
 + (NSString*)networkPath {
-    NSBundle* bundle = [NSBundle bundleForClass:self];
+    NSBundle* bundle = [NSBundle mainBundle];
     return [bundle pathForResource:@"pikafish" ofType:@"nnue"] ?: @"";
 }
 
